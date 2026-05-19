@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Enterprise RAG Intelligence System</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #161b27;
+    --bg3: #1e2535;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #e8ecf4;
+    --muted: #7a8499;
+    --accent: #4f8ef7;
+    --accent2: #7c3aed;
+    --green: #22c55e;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --teal: #14b8a6;
+    --font: 'SF Mono', 'JetBrains Mono', 'Fira Code', monospace;
+    --sans: 'Inter', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: var(--bg2);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo-text { font-size: 15px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo-sub  { font-size: 11px; color: var(--muted); letter-spacing: 0.5px; text-transform: uppercase; }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    margin-left: auto;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; } 50% { opacity: 0.4; }
+  }
+  .status-label { font-size: 12px; color: var(--muted); }
+
+  /* ── Layout ── */
+  .app { display: flex; flex: 1; overflow: hidden; height: calc(100vh - 57px); }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 260px; flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    background: var(--bg2);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+    padding: 1rem 0;
+  }
+  .sidebar-section { padding: 0 1rem; margin-bottom: 1.5rem; }
+  .sidebar-title {
+    font-size: 10px; font-weight: 600; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 0.5rem; padding: 0 4px;
+  }
+
+  /* User selector */
+  .user-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition: border-color 0.15s, background 0.15s;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .user-card:hover { border-color: var(--border2); }
+  .user-card.active { border-color: var(--accent); background: rgba(79,142,247,0.1); }
+  .user-avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; flex-shrink: 0;
+  }
+  .user-info { flex: 1; min-width: 0; }
+  .user-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role-badge {
+    font-size: 10px; padding: 1px 6px; border-radius: 4px;
+    font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px;
+    margin-top: 2px; display: inline-block;
+  }
+
+  /* Demo queries */
+  .demo-btn {
+    width: 100%; text-align: left;
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); border-radius: 6px;
+    padding: 8px 10px; cursor: pointer;
+    font-size: 12px; line-height: 1.4;
+    margin-bottom: 4px; transition: border-color 0.15s;
+    font-family: var(--sans);
+  }
+  .demo-btn:hover { border-color: var(--border2); }
+  .demo-label {
+    font-size: 10px; color: var(--muted); display: block; margin-bottom: 2px;
+  }
+
+  /* ── Main panel ── */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Chat area */
+  .chat-area {
+    flex: 1; overflow-y: auto;
+    padding: 1.5rem;
+    display: flex; flex-direction: column; gap: 1.25rem;
+  }
+
+  .msg-row { display: flex; gap: 12px; }
+  .msg-row.user { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600;
+  }
+  .msg-bubble {
+    max-width: 72%; padding: 12px 16px;
+    border-radius: 12px; font-size: 14px; line-height: 1.6;
+  }
+  .msg-row.user .msg-bubble {
+    background: var(--accent); color: #fff; border-radius: 12px 2px 12px 12px;
+  }
+  .msg-row.system .msg-bubble {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 2px 12px 12px 12px;
+  }
+  .msg-row.system.denied .msg-bubble {
+    border-color: rgba(239,68,68,0.3);
+    background: rgba(239,68,68,0.05);
+  }
+
+  /* Answer sections */
+  .answer-text { margin-bottom: 10px; }
+  .sources-section {
+    border-top: 1px solid var(--border);
+    margin-top: 10px; padding-top: 10px;
+  }
+  .sources-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .source-tag {
+    display: inline-block; font-size: 11px;
+    background: rgba(79,142,247,0.12); color: var(--accent);
+    border: 1px solid rgba(79,142,247,0.2);
+    border-radius: 4px; padding: 2px 8px; margin: 2px 2px 2px 0;
+    font-family: var(--font);
+  }
+
+  .meta-row {
+    display: flex; gap: 12px; flex-wrap: wrap;
+    border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px;
+  }
+  .meta-item { font-size: 11px; color: var(--muted); }
+  .meta-val { color: var(--text); font-weight: 500; }
+  .conf-high { color: var(--green); }
+  .conf-mid  { color: var(--amber); }
+  .conf-low  { color: var(--red);   }
+
+  .access-denied-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--red);
+    background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2);
+    border-radius: 6px; padding: 6px 12px; margin-bottom: 8px;
+    font-weight: 500;
+  }
+
+  /* Loading */
+  .typing-dots { display: flex; gap: 4px; align-items: center; padding: 4px 0; }
+  .typing-dots span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--muted); animation: bounce 1.2s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,80%,100%{transform:scale(1)} 40%{transform:scale(1.4)} }
+
+  /* Input bar */
+  .input-bar {
+    border-top: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    background: var(--bg2);
+    display: flex; gap: 10px; align-items: flex-end;
+  }
+  .input-wrap { flex: 1; position: relative; }
+  #queryInput {
+    width: 100%;
+    background: var(--bg3); border: 1px solid var(--border2);
+    color: var(--text); border-radius: 10px;
+    padding: 12px 16px; font-size: 14px; font-family: var(--sans);
+    resize: none; outline: none; min-height: 48px; max-height: 120px;
+    transition: border-color 0.15s;
+    line-height: 1.5;
+  }
+  #queryInput:focus { border-color: var(--accent); }
+  #queryInput::placeholder { color: var(--muted); }
+  .send-btn {
+    width: 48px; height: 48px; border-radius: 10px; flex-shrink: 0;
+    background: var(--accent); border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, transform 0.1s; color: #fff; font-size: 18px;
+  }
+  .send-btn:hover { background: #3a7be0; }
+  .send-btn:active { transform: scale(0.95); }
+  .send-btn:disabled { background: var(--bg3); cursor: not-allowed; }
+
+  /* Right panel – details */
+  .details-panel {
+    width: 280px; flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    background: var(--bg2);
+    padding: 1rem;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 1rem;
+  }
+  .panel-title {
+    font-size: 11px; font-weight: 600; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem;
+  }
+  .stat-card {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); }
+  .stat-value { font-size: 20px; font-weight: 600; margin-top: 2px; }
+
+  .pipeline-step {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .pipeline-step:last-child { border-bottom: none; }
+  .step-icon {
+    width: 24px; height: 24px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; flex-shrink: 0;
+  }
+  .step-info { flex: 1; }
+  .step-name { font-size: 12px; font-weight: 500; }
+  .step-val  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .intent-chip {
+    display: inline-block; font-size: 11px;
+    background: rgba(124,58,237,0.15); color: #a78bfa;
+    border: 1px solid rgba(124,58,237,0.2);
+    border-radius: 4px; padding: 2px 8px; margin: 2px 2px 2px 0;
+  }
+
+  /* Welcome screen */
+  .welcome {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; padding: 2rem; gap: 1rem;
+  }
+  .welcome-icon {
+    width: 64px; height: 64px;
+    background: linear-gradient(135deg, rgba(79,142,247,0.2), rgba(124,58,237,0.2));
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+  }
+  .welcome h2 { font-size: 20px; font-weight: 600; }
+  .welcome p  { font-size: 14px; color: var(--muted); max-width: 360px; line-height: 1.6; }
+  .feature-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; margin-top: 0.5rem; width: 100%; max-width: 400px;
+  }
+  .feature-item {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; text-align: left;
+    font-size: 12px;
+  }
+  .feature-item strong { display: block; font-size: 13px; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔐</div>
+    <div>
+      <div class="logo-text">Enterprise RAG</div>
+      <div class="logo-sub">Intelligence System</div>
+    </div>
+  </div>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+    <div class="status-label" id="statusLabel">System Ready</div>
+    <div class="status-dot"></div>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-title">Active User</div>
+      <div id="userList"></div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-title">Demo Scenarios</div>
+      <div id="demoList"></div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="chat-area" id="chatArea">
+      <div class="welcome" id="welcomeScreen">
+        <div class="welcome-icon">🧠</div>
+        <h2>Enterprise RAG Intelligence</h2>
+        <p>Ask anything about company policies, financials, IT security, legal compliance, and more. RBAC enforces your access permissions.</p>
+        <div class="feature-grid">
+          <div class="feature-item"><strong>🔍 Semantic Search</strong>Cross-silo retrieval</div>
+          <div class="feature-item"><strong>🔒 RBAC Enforced</strong>Role-based access</div>
+          <div class="feature-item"><strong>📄 Citations</strong>Source attribution</div>
+          <div class="feature-item"><strong>📊 Multi-format</strong>PDF, CSV, JSON logs</div>
+        </div>
+      </div>
+    </div>
+    <div class="input-bar">
+      <div class="input-wrap">
+        <textarea id="queryInput" rows="1" placeholder="Ask a question about company policies, financials, HR, security…"></textarea>
+      </div>
+      <button class="send-btn" id="sendBtn" onclick="sendQuery()">➤</button>
+    </div>
+  </div>
+
+  <!-- Details panel -->
+  <div class="details-panel">
+    <div>
+      <div class="panel-title">Pipeline Details</div>
+      <div id="pipelineDetails">
+        <p style="font-size:12px;color:var(--muted);">Query details will appear here after you ask a question.</p>
+      </div>
+    </div>
+    <div>
+      <div class="panel-title">Session Stats</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="stat-card">
+          <div class="stat-label">Queries</div>
+          <div class="stat-value" id="statQueries">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Denied</div>
+          <div class="stat-value" style="color:var(--red)" id="statDenied">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Sources Hit</div>
+          <div class="stat-value" style="color:var(--teal)" id="statSources">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Avg ms</div>
+          <div class="stat-value" style="color:var(--accent)" id="statLatency">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = 'http://localhost:8000';
+
+// ── Users config ──────────────────────────────────────────────────────────
+const USERS = [
+  { username: 'alice_admin',   name: 'Alice Admin',      role: 'admin',     color: '#7c3aed', bg: 'rgba(124,58,237,0.2)', dept: 'IT' },
+  { username: 'bob_hr',        name: 'Bob HR',           role: 'hr',        color: '#14b8a6', bg: 'rgba(20,184,166,0.2)', dept: 'HR' },
+  { username: 'carol_finance', name: 'Carol Finance',    role: 'finance',   color: '#22c55e', bg: 'rgba(34,197,94,0.2)',  dept: 'Finance' },
+  { username: 'dave_it',       name: 'Dave IT',          role: 'it',        color: '#3b82f6', bg: 'rgba(59,130,246,0.2)', dept: 'IT' },
+  { username: 'eve_legal',     name: 'Eve Legal',        role: 'legal',     color: '#f59e0b', bg: 'rgba(245,158,11,0.2)', dept: 'Legal' },
+  { username: 'grace_employee',name: 'Grace Employee',   role: 'employee',  color: '#64748b', bg: 'rgba(100,116,139,0.2)',dept: 'Sales' },
+  { username: 'henry_exec',    name: 'Henry Executive',  role: 'executive', color: '#ec4899', bg: 'rgba(236,72,153,0.2)', dept: 'C-Suite' },
+];
+
+const DEMOS = [
+  { label: '👤 Employee: Leave policy', user: 'grace_employee', query: 'What is the annual leave policy?' },
+  { label: '🔒 Employee: Salary (DENIED)', user: 'grace_employee', query: 'What are the salary bands for each grade?' },
+  { label: '💰 HR: Access salary bands', user: 'bob_hr', query: 'What are the salary bands for Grade 6 and Grade 7?' },
+  { label: '📊 Finance: Q3 EBITDA', user: 'carol_finance', query: 'What was our EBITDA margin in Q3 2024?' },
+  { label: '🔐 IT: Security alerts', user: 'dave_it', query: 'Were there any brute force attempts or critical security alerts recently?' },
+  { label: '🔒 Employee: Infra (DENIED)', user: 'grace_employee', query: 'What is our VPC CIDR range and Kubernetes version?' },
+  { label: '🏛️ Admin: GDPR + Incidents', user: 'alice_admin', query: 'Summarise our GDPR compliance status and any recent security incidents.' },
+  { label: '💸 Finance: Expense policy', user: 'carol_finance', query: 'What is the per diem rate for international travel?' },
+];
+
+let activeUser = USERS[0];
+let totalLatency = 0, queryCount = 0, deniedCount = 0, totalSources = 0;
+
+// ── Build sidebar ─────────────────────────────────────────────────────────
+function buildUserList() {
+  const el = document.getElementById('userList');
+  el.innerHTML = '';
+  USERS.forEach(u => {
+    const card = document.createElement('div');
+    card.className = 'user-card' + (u.username === activeUser.username ? ' active' : '');
+    card.innerHTML = `
+      <div class="user-avatar" style="background:${u.bg};color:${u.color}">
+        ${u.name.split(' ').map(w=>w[0]).join('')}
+      </div>
+      <div class="user-info">
+        <div class="user-name">${u.name}</div>
+        <span class="user-role-badge" style="background:${u.bg};color:${u.color}">${u.role}</span>
+      </div>`;
+    card.onclick = () => { activeUser = u; buildUserList(); };
+    el.appendChild(card);
+  });
+}
+
+function buildDemoList() {
+  const el = document.getElementById('demoList');
+  el.innerHTML = '';
+  DEMOS.forEach(d => {
+    const btn = document.createElement('button');
+    btn.className = 'demo-btn';
+    btn.innerHTML = `<span class="demo-label">${d.label}</span>${d.query}`;
+    btn.onclick = () => {
+      const u = USERS.find(u => u.username === d.user);
+      if (u) { activeUser = u; buildUserList(); }
+      document.getElementById('queryInput').value = d.query;
+      sendQuery();
+    };
+    el.appendChild(btn);
+  });
+}
+
+buildUserList();
+buildDemoList();
+
+// ── Send query ────────────────────────────────────────────────────────────
+async function sendQuery() {
+  const input = document.getElementById('queryInput');
+  const query = input.value.trim();
+  if (!query) return;
+
+  document.getElementById('welcomeScreen')?.remove();
+
+  const chat = document.getElementById('chatArea');
+
+  // User bubble
+  appendBubble(chat, 'user', activeUser, query);
+  input.value = '';
+  autoResize(input);
+
+  // Loading bubble
+  const loadId = 'load_' + Date.now();
+  appendLoading(chat, loadId);
+  chat.scrollTop = chat.scrollHeight;
+
+  document.getElementById('sendBtn').disabled = true;
+
+  try {
+    const res = await fetch(`${API_BASE}/query`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, username: activeUser.username }),
+    });
+    const data = await res.json();
+    document.getElementById(loadId)?.remove();
+    appendAnswer(chat, data, activeUser);
+    updateStats(data);
+    updatePipeline(data);
+  } catch (err) {
+    document.getElementById(loadId)?.remove();
+    appendError(chat, err.message);
+  }
+
+  document.getElementById('sendBtn').disabled = false;
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function appendBubble(chat, type, user, text) {
+  const row = document.createElement('div');
+  row.className = `msg-row ${type}`;
+  const u = USERS.find(u => u.username === user.username) || USERS[0];
+  row.innerHTML = `
+    <div class="msg-avatar" style="background:${u.bg};color:${u.color}">
+      ${u.name.split(' ').map(w=>w[0]).join('')}
+    </div>
+    <div class="msg-bubble">${escHtml(text)}</div>`;
+  chat.appendChild(row);
+}
+
+function appendLoading(chat, id) {
+  const row = document.createElement('div');
+  row.className = 'msg-row system';
+  row.id = id;
+  row.innerHTML = `
+    <div class="msg-avatar" style="background:rgba(79,142,247,0.15);color:#4f8ef7">🤖</div>
+    <div class="msg-bubble">
+      <div class="typing-dots"><span></span><span></span><span></span></div>
+    </div>`;
+  chat.appendChild(row);
+}
+
+function appendAnswer(chat, data, user) {
+  const denied = !data.access_granted;
+  const row = document.createElement('div');
+  row.className = `msg-row system${denied ? ' denied' : ''}`;
+
+  let confClass = 'conf-low';
+  if (data.confidence && data.confidence.includes('HIGH')) confClass = 'conf-high';
+  else if (data.confidence && data.confidence.includes('MEDIUM')) confClass = 'conf-mid';
+
+  const sourceTags = (data.sources || []).map(s =>
+    `<span class="source-tag">${escHtml(s.split('[')[0].trim())}</span>`
+  ).join('');
+
+  const intentChips = (data.intents_detected || []).map(i =>
+    `<span class="intent-chip">${i}</span>`
+  ).join('');
+
+  row.innerHTML = `
+    <div class="msg-avatar" style="background:rgba(79,142,247,0.15);color:#4f8ef7">🤖</div>
+    <div class="msg-bubble">
+      ${denied ? `<div class="access-denied-badge">🔒 Access Denied</div>` : ''}
+      <div class="answer-text">${formatAnswer(data.answer)}</div>
+      ${(data.sources||[]).length ? `
+        <div class="sources-section">
+          <div class="sources-label">Sources</div>
+          ${sourceTags}
+        </div>` : ''}
+      <div class="meta-row">
+        ${data.confidence !== 'N/A' ? `<span class="meta-item">Confidence: <span class="${confClass} meta-val">${data.confidence}</span></span>` : ''}
+        ${data.latency_ms ? `<span class="meta-item">Latency: <span class="meta-val">${data.latency_ms}ms</span></span>` : ''}
+        ${intentChips ? `<span class="meta-item">${intentChips}</span>` : ''}
+      </div>
+    </div>`;
+  chat.appendChild(row);
+}
+
+function appendError(chat, msg) {
+  const row = document.createElement('div');
+  row.className = 'msg-row system denied';
+  row.innerHTML = `
+    <div class="msg-avatar" style="background:rgba(239,68,68,0.15);color:#ef4444">⚠</div>
+    <div class="msg-bubble">
+      <div class="access-denied-badge">⚠ API Error</div>
+      <p style="font-size:13px;">Could not reach the RAG backend at <code>${API_BASE}</code>.<br>
+      Make sure the FastAPI server is running: <code>python main.py</code></p>
+    </div>`;
+  chat.appendChild(row);
+}
+
+function updateStats(data) {
+  queryCount++;
+  if (!data.access_granted) deniedCount++;
+  if (data.latency_ms) { totalLatency += data.latency_ms; }
+  totalSources += (data.sources||[]).length;
+
+  document.getElementById('statQueries').textContent = queryCount;
+  document.getElementById('statDenied').textContent  = deniedCount;
+  document.getElementById('statSources').textContent = totalSources;
+  document.getElementById('statLatency').textContent =
+    queryCount ? Math.round(totalLatency / queryCount) : '—';
+}
+
+function updatePipeline(data) {
+  const el = document.getElementById('pipelineDetails');
+  const steps = [
+    { icon: '👤', name: 'Authentication',  val: `${activeUser.username} (${activeUser.role})`, color: 'rgba(124,58,237,0.2)' },
+    { icon: '🧠', name: 'Intent Detection', val: (data.intents_detected||['—']).join(', '), color: 'rgba(79,142,247,0.2)' },
+    { icon: '📂', name: 'Source Routing',  val: `${(data.sources_searched||[]).length} sources`, color: 'rgba(20,184,166,0.2)' },
+    { icon: '🔍', name: 'Retrieval',       val: `${data.chunks_retrieved||0} chunks`, color: 'rgba(245,158,11,0.2)' },
+    { icon: '🔒', name: 'RBAC Filter',     val: `${data.chunks_after_rbac||0} passed`, color: data.access_granted ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)' },
+    { icon: '✍️', name: 'Generation',      val: data.access_granted ? 'Answer generated' : 'Blocked', color: 'rgba(79,142,247,0.2)' },
+  ];
+
+  el.innerHTML = steps.map(s => `
+    <div class="pipeline-step">
+      <div class="step-icon" style="background:${s.color}">${s.icon}</div>
+      <div class="step-info">
+        <div class="step-name">${s.name}</div>
+        <div class="step-val">${escHtml(String(s.val))}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function formatAnswer(text) {
+  // Minimal markdown: bold, newlines, code
+  return escHtml(text)
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,0.1);border-radius:3px;padding:1px 5px;font-family:monospace;font-size:12px">$1</code>')
+    .replace(/\n/g, '<br>');
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+document.getElementById('queryInput').addEventListener('input', function() {
+  autoResize(this);
+});
+document.getElementById('queryInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuery(); }
+});
+</script>
+</body>
+</html>
